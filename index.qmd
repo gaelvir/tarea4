@@ -1,0 +1,209 @@
+---
+title: "tarea4"
+author: "gaelv"
+format:
+  dashboard:
+    orientation: rows
+    nav-buttons:
+      - icon: github
+        href: https://github.com/
+lang: es
+theme: cosmo
+---
+
+```{r}
+#| label: carga-paquetes
+#| context: setup
+#| message: false
+#| warning: false
+
+library(tidyverse)      # manipulación de datos
+library(sf)             # datos vectoriales
+library(plotly)         # gráficos interactivos
+library(DT)             # tablas interactivas
+library(leaflet)        # mapas interactivos
+library(leaflet.extras) # extras para leaflet
+library(shiny)          # aplicaciones interactivas
+
+paises <- read_csv("WorldPopulation2023.csv")
+```
+
+```{r}
+#| label: cantidad de paises en el documento
+#| message: false
+
+cantidadpaises <- paises |> 
+  dplyr::summarise(cantidad = dplyr::n_distinct(Country))
+```
+
+```{r}
+#| label: personas por país
+#| message: false
+
+Population_por_país <- paises |>
+  dplyr::group_by(Country) |>
+  dplyr::summarise(
+    Population2023 = sum(Population2023, na.rm = TRUE)
+  )
+```
+
+```{r}
+#| label: territorio por país
+#| message: false
+
+km2_por_país <- paises |>
+  dplyr::group_by(Country) |>
+  dplyr::summarise(
+    `Land Area(Km²)` = sum(`Land Area(Km²)`, na.rm = TRUE)
+  )
+```
+
+# Datos Estadísticos Generales
+
+### Column
+```{r}
+#| content: valuebox
+#| title: Cantidad de Entidades Territoriales (paises, dependencias, etc)
+#| icon: globe
+#| message: false
+#| warning: false
+
+n_distinct(paises$Country)
+```
+### Column
+```{r}
+#| content: valuebox
+#| title: Promedio de Poblacion en el Mundo
+#| icon: globe 
+#| message: false
+#| warning: false
+
+mean(paises$Population2023, na.rm = TRUE)
+```
+### Column
+```{r}
+#| content: valuebox
+#| title: Promedio de Densidad Poblacional por Km2
+#| icon: globe 
+#| message: false
+#| warning: false
+
+mean(paises$`Density(P/Km²)`, na.rm = TRUE)
+```
+
+```{r}
+#| label: Grafico1
+#| message: false
+#| warning: false
+
+library(dplyr)
+
+top_paises <- Population_por_país |>
+  arrange(desc(Population2023)) |>
+  slice_head(n = 15)
+
+grafico1 <- ggplot(
+  top_paises,
+  aes(
+    x = reorder(Country, Population2023),
+    y = Population2023
+  )
+) +
+  geom_col(fill = "darkblue") +
+  coord_flip() +
+  labs(
+    title = "15 países con mayor población",
+    x = "País",
+    y = "Población"
+  )
+
+plotly::ggplotly(grafico1)
+
+```
+
+```{r}
+#| label: Grafico2
+#| message: false
+#| warning: false
+
+territorio_paises <- km2_por_país |>
+  arrange(desc(`Land Area(Km²)`)) |>
+  slice_head(n = 15)
+
+grafico2 <- ggplot(
+  territorio_paises,
+  aes(
+    x = reorder(Country, `Land Area(Km²)`),
+    y = `Land Area(Km²)`
+  )
+) +
+  geom_col(fill = "darkred") +
+  coord_flip() +
+  labs(
+    title = "15 países con mayor territorio",
+    x = "País",
+    y = "Territorio (km²)"
+  )
+
+plotly::ggplotly(grafico2)
+```
+
+# Tabla Interactiva
+
+## Row
+
+```{r}
+#| label: datatable
+#| echo: false
+#| message: false
+
+datatable(
+  paises,
+  options = list(
+    pageLength = 10
+  )
+)
+```
+
+# Mapa Interactivo
+
+```{r}
+#| label: mapa_median_age
+#| message: false
+#| warning: false
+
+library(plotly)
+
+fig <- plot_ly(
+  data = paises,
+  type = "choropleth",
+  locations = ~Country,
+  locationmode = "country names",
+  z = ~MedianAge,
+  text = ~paste(
+    "País:", Country,
+    "<br>Edad media:", MedianAge
+  ),
+ colorscale = list(
+  c(0,   "darkgreen"),
+  c(0.25, "lightgreen"),
+  c(0.50, "yellow"),
+  c(0.75, "red"),
+  c(1,   "darkred")
+),
+  colorbar = list(title = "Edad Media")
+)
+
+fig <- fig |>
+  layout(
+    title = "Edad media por país",
+    geo = list(
+      showframe = FALSE,
+      showcoastlines = TRUE,
+      projection = list(type = "natural earth")
+    )
+  )
+
+fig
+```
+
